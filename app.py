@@ -160,13 +160,25 @@ def generate_summary(text, language, length):
     )
 
     if response.status_code != 200:
+        try:
+            details = response.json().get("error", {}).get(
+                "message", response.text
+            )
+        except ValueError:
+            details = response.text
+
         raise RuntimeError(
-            f"AI service error ({response.status_code}). "
-            "Please try again later."
+            f"Gemini API error ({response.status_code}): {details}"
         )
 
     data = response.json()
-    return data["candidates"][0]["content"]["parts"][0]["text"]
+
+    try:
+        return data["candidates"][0]["content"]["parts"][0]["text"]
+    except (KeyError, IndexError, TypeError):
+        raise RuntimeError(
+            "The AI service returned an unexpected response."
+        )
 
 
 # Generate button
@@ -196,6 +208,7 @@ if st.button("✨ Generate Summary", use_container_width=True):
 if "summary" in st.session_state:
     st.divider()
     st.subheader("✨ Your Summary")
+
     st.text_area(
         "Generated Summary",
         value=st.session_state["summary"],
